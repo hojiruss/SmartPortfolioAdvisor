@@ -30,7 +30,6 @@ class RiskGroups(models.Model):
 class AcceptedAssetGroup(models.Model):
     asset_group_name = models.CharField(max_length=100,unique=True)
     asset_group_description = models.TextField(default="")
-    asset_group_member_count = models.IntegerField(default=0)
     risk_factor = models.ForeignKey(RiskGroups, on_delete=models.CASCADE)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -44,7 +43,6 @@ class AcceptedAssets(models.Model):
     symbol = models.CharField(max_length=20, unique=True, null=True, blank=True)
     asset_group = models.ForeignKey(AcceptedAssetGroup, on_delete=models.CASCADE)
     asset_description = models.TextField(default="")
-    risk_score = models.IntegerField(default=0)
     risk_group = models.ForeignKey(RiskGroups, on_delete=models.CASCADE)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

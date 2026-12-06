@@ -26,6 +26,7 @@ class PricesView(APIView):
                 prices[symbol] = None
                 continue
             age = (now - datetime.fromisoformat(item['updated_at'])).total_seconds()
-            prices[symbol] = {**item, 'stale': age > settings.MARKET_STALE_AFTER_SECONDS}
+            limit = settings.MARKET_STALE_BY_SYMBOL.get(symbol, settings.MARKET_STALE_AFTER_SECONDS)
+            prices[symbol] = {**item, 'stale': age > limit}
 
         return Response({'prices': prices})

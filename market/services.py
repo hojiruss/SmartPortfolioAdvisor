@@ -49,3 +49,7 @@ def update_symbol(symbol, store):
 def update_all_prices(store=None):
     store = store or get_store()
     return {symbol: update_symbol(symbol, store) for symbol in ALL_SYMBOLS}
+
+def update_symbols(symbols, store=None):
+    store = store or get_store()
+    return {s: update_symbol(s, store) for s in symbols if s in SYMBOL_CONFIG}

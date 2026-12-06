@@ -1,5 +1,12 @@
 from django.db import models
+from django.conf import settings
+from django.db.models import Q
+from django.core.exceptions import ValidationError
 
+
+def ensure_editable(portfolio_set):
+    if portfolio_set.published_at is not None:
+        raise ValidationError('این نسخه منتشر شده و قابل ویرایش نیست؛ نسخه جدید بسازید')
 
 class PortfolioSet(models.Model):
     version = models.PositiveIntegerField(unique=True)
@@ -7,8 +14,18 @@ class PortfolioSet(models.Model):
     published_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['is_active'],
+                condition=Q(is_active=True),
+                name='uniq_single_active_portfolio_set'
+            ),
+        ]
+
     def __str__(self):
         return f"v{self.version}"
+
 
 
 class Portfolio(models.Model):
@@ -28,6 +45,14 @@ class Portfolio(models.Model):
             models.UniqueConstraint(fields=["portfolio_set", "code"], name="uniq_portfolio_code_per_set"),
         ]
 
+    def save(self, *args, **kwargs):
+        ensure_editable(self.portfolio_set)
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        ensure_editable(self.portfolio_set)
+        return super().delete(*args, **kwargs)
+
 
 class PortfolioWeight(models.Model):
     portfolio = models.ForeignKey(Portfolio, on_delete=models.CASCADE, related_name="weights")
@@ -38,3 +63,33 @@ class PortfolioWeight(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["portfolio", "asset"], name="uniq_weight_per_asset"),
         ]
+
+    def save(self, *args, **kwargs):
+        ensure_editable(self.portfolio.portfolio_set)
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        ensure_editable(self.portfolio.portfolio_set)
+        return super().delete(*args, **kwargs)
+
+class Recommendation(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                             related_name="portfolio_recommendations")
+    assessment = models.OneToOneField("assessment.RiskAssessment", on_delete=models.PROTECT,
+                                      related_name="recommendation")
+    portfolio = models.ForeignKey(Portfolio, on_delete=models.PROTECT, related_name="recommendations")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+class Holding(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="holdings")
+    asset = models.ForeignKey("core.AcceptedAssets", on_delete=models.PROTECT)
+    quantity = models.DecimalField(max_digits=24, decimal_places=8)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "asset"], name="uniq_holding_per_user_asset"),
+            models.CheckConstraint(condition=Q(quantity__gt=0), name="holding_quantity_positive"),
+        ]
+

@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 from dotenv import load_dotenv
+from celery.schedules import crontab
 from pathlib import Path
 import os
 from datetime import timedelta as td
@@ -107,9 +108,7 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
-CORS_ALLOWED_ORIGINS = [
-    'http://localhost:3000',
-]
+CORS_ALLOWED_ORIGINS = os.getenv('CORS_ALLOWED_ORIGINS', 'http://localhost:3000').split(',')
 
 ROOT_URLCONF = 'SPA.urls'
 
@@ -129,10 +128,6 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = 'SPA.wsgi.application'
-
-
-# Database
-# https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
 DATABASES = {
     'default': {
@@ -189,19 +184,36 @@ STATIC_URL = 'static/'
 
 MARKET_REDIS_URL = os.getenv('MARKET_REDIS_URL', 'redis://redis:6379/2')
 MARKET_PRICE_TTL_SECONDS = 7 * 24 * 3600
-MARKET_STALE_AFTER_SECONDS = 600
+MARKET_STALE_AFTER_SECONDS = 2 * 3600
+MARKET_STALE_BY_SYMBOL = {
+    'GOLD_GRAM_IRT': 6 * 3600,
+    'GOLD_OUNCE_USD': 12 * 3600,
+    'YAGHOUT_IRT': 96 * 3600,  # تعطیلی پنجشنبه/جمعه و تعطیلات رسمی
+    'AYAR_IRT': 96 * 3600,
+    'ARAM_IRT': 96 * 3600,
+}
 
 CELERY_BROKER_URL = os.getenv('CELERY_BROKER_URL', 'redis://redis:6379/0')
+CELERY_TIMEZONE = 'Asia/Tehran'
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_ACCEPT_CONTENT = ['json']
 CELERY_BEAT_SCHEDULE = {
-    'update-market-prices': {
-        'task': 'market.update_prices',
-        'schedule': 300.0,
-    },
+    'prices-usdt': {'task': 'market.update_prices',
+                    'schedule': crontab(minute=0), 'args': ('usdt',)},
+    'prices-gold-gram': {'task': 'market.update_prices',
+                         'schedule': crontab(minute=5, hour='*/3'), 'args': ('gold_gram',)},
+    'prices-gold-ounce': {'task': 'market.update_prices',
+                          'schedule': crontab(minute=10, hour='*/6'), 'args': ('gold_ounce',)},
+    'prices-funds-0930': {'task': 'market.update_prices',
+                          'schedule': crontab(hour=9, minute=30), 'args': ('funds',)},
+    'prices-funds-1100': {'task': 'market.update_prices',
+                          'schedule': crontab(hour=11, minute=0), 'args': ('funds',)},
+    'prices-funds-1230': {'task': 'market.update_prices',
+                          'schedule': crontab(hour=12, minute=30), 'args': ('funds',)},
 }
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 CELERY_TASK_SOFT_TIME_LIMIT = 60
+REBALANCE_THRESHOLD_PERCENT = 15  # فعلاً هاردکد؛ واحد درصد
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,

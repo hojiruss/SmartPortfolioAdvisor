@@ -2,10 +2,11 @@ from decimal import Decimal
 
 from django.core.management.base import BaseCommand
 from django.db import transaction
-from django.utils import timezone
+
 
 from core.models import AcceptedAssetGroup, AcceptedAssets, RiskGroups
 from portfolio.models import Portfolio, PortfolioSet, PortfolioWeight
+from portfolio.services.publishing import publish_set
 
 F = RiskGroups.RiskFactors
 
@@ -49,14 +50,17 @@ class Command(BaseCommand):
             return
 
         assets = {symbol: get_asset(symbol, *spec) for symbol, spec in ASSETS.items()}
-        portfolio_set = PortfolioSet.objects.create(version=1, is_active=True, published_at=timezone.now())
+        portfolio_set = PortfolioSet.objects.create(version=1)
 
         for code, (profile, score, weights) in SEED.items():
-            assert sum(weights.values()) == 100 and len(weights) == 3, code
+            if sum(weights.values()) != 100 or len(weights) != 3 or min(weights.values()) <= 0:
+                raise ValueError(f'invalid weights for {code}')
             portfolio = Portfolio.objects.create(
                 portfolio_set=portfolio_set, code=code, profile=profile, risk_score=score)
             PortfolioWeight.objects.bulk_create([
                 PortfolioWeight(portfolio=portfolio, asset=assets[symbol], weight=Decimal(weight))
                 for symbol, weight in weights.items()
             ])
+
+        publish_set(portfolio_set)
         self.stdout.write('v1 created')

@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from io import StringIO
 from unittest import mock
-
+from .symbols import PRICE_GROUPS
 import redis
 from django.conf import settings
 from django.core.management import call_command
@@ -51,6 +51,10 @@ def fill_config(**overrides):
     base.update(overrides)
     return base
 
+def test_beat_schedule_points_to_the_registered_task(self):
+    for entry in settings.CELERY_BEAT_SCHEDULE.values():
+        self.assertEqual(entry['task'], update_prices_task.name)
+        self.assertIn(entry['args'][0], PRICE_GROUPS)
 
 class AggregateTests(SimpleTestCase):
     def test_median(self):
