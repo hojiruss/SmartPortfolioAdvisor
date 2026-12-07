@@ -22,7 +22,7 @@ class UserInformation(models.Model):
     subscription_end_date = models.DateField(null=True, blank=True)
     package_assigned = models.ForeignKey(Packages, on_delete=models.CASCADE,
                                          null=True, blank=True)
-    created_at = models.DateTimeField(default=datetime.date.today, auto_now_add=True)
+    created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     deleted = models.BooleanField(default=False)
 

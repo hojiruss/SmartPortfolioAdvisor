@@ -215,7 +215,6 @@ CELERY_BEAT_SCHEDULE = {
 }
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 CELERY_TASK_SOFT_TIME_LIMIT = 60
-REBALANCE_THRESHOLD_PERCENT = 15  # فعلاً هاردکد؛ واحد درصد
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
