@@ -5,8 +5,10 @@ from .redis_interface import get_store
 from .symbols import PRICE_GROUPS
 
 @shared_task(name='market.update_prices')
-def update_prices_task():
-    return update_all_prices()
+def update_prices_task(group=None):
+    if group is None:
+        return update_all_prices()
+    return update_symbols(PRICE_GROUPS[group])
 
 @shared_task(name='market.fill_missing_prices')
 def fill_missing_prices_task():

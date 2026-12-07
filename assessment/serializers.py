@@ -3,6 +3,7 @@ from .models import Questions, Choice, RiskAssessment, UserAnswers
 from decimal import Decimal
 from . import rules_config as rules
 from .scoring import risk_title
+from django.conf import settings
 
 class ChoiceSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
@@ -31,8 +32,15 @@ class AnswerItemSerializer(serializers.Serializer):
 
 class SubmitAssessmentSerializer(serializers.Serializer):
     investment_amount = serializers.DecimalField(max_digits=20, decimal_places=2, min_value=Decimal('0.01'))
-    currency = serializers.ChoiceField(choices=RiskAssessment.Currency.choices)
+    currency = serializers.ChoiceField(choices=['IRT'], default='IRT')
     answers = AnswerItemSerializer(many=True, allow_empty=False)
+
+    def validate_investment_amount(self, value):
+        if value < settings.MIN_INVESTMENT_TOMAN:
+            raise serializers.ValidationError(
+                f'حداقل مبلغ سرمایه‌گذاری {settings.MIN_INVESTMENT_TOMAN:,} تومان است'
+            )
+        return value
 
     def validate(self, attrs):
         if attrs['currency'] == RiskAssessment.Currency.IRT and attrs['investment_amount'] != attrs[

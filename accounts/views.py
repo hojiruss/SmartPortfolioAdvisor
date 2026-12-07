@@ -38,7 +38,13 @@ class RequestOTPView(APIView):
                 {'error': 'تعداد درخواست‌های شما در این ساعت بیش از حد مجاز است'},
                 status=status.HTTP_429_TOO_MANY_REQUESTS
             )
-        services.generate_and_send_otp(email)
+        try:
+            services.generate_and_send_otp(email)
+        except services.OTPDeliveryError:
+            return Response(
+                {'error': 'ارسال کد با خطا مواجه شد. لطفاً دوباره تلاش کنید'},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
         return Response({'message':'کد ورود ارسال شد'}, status=status.HTTP_200_OK)
 
 class VerifyOTPView(APIView):

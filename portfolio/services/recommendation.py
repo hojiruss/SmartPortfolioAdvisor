@@ -26,9 +26,8 @@ def get_or_create_recommendation(user):
         raise RecommendationError('هنوز ارزیابی ریسک انجام نداده‌اید', 404)
 
     existing = (Recommendation.objects
-        .select_related('portfolio','assessment')
-        .filter(assessment='assessment').first()
-    )
+                .select_related('portfolio', 'assessment')
+                .filter(assessment=assessment).first())
 
     if existing:
         return existing
@@ -40,11 +39,8 @@ def get_or_create_recommendation(user):
 
     portfolio = pick_portfolio(portfolio_set, assessment.risk_score)
     recommendation, _ = Recommendation.objects.get_or_create(
-        assessment = 'assessment',
-        defaults = {
-            'user' : user,
-            'portfolio' : portfolio
-        },
+        assessment=assessment,
+        defaults={'user': user, 'portfolio': portfolio},
     )
     return recommendation
 
