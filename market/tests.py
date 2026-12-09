@@ -164,10 +164,17 @@ class TaskAndCommandTests(SimpleTestCase):
         with mock.patch('market.tasks.update_all_prices', return_value={USDT_IRT: True}):
             self.assertEqual(update_prices_task(), {USDT_IRT: True})
 
+    def test_task_with_group_updates_only_that_group(self):
+        with mock.patch('market.tasks.update_symbols', return_value={USDT_IRT: True}) as m:
+            self.assertEqual(update_prices_task('usdt'), {USDT_IRT: True})
+        m.assert_called_once_with(PRICE_GROUPS['usdt'])
+
     def test_beat_schedule_points_to_the_registered_task(self):
-        entry = settings.CELERY_BEAT_SCHEDULE['update-market-prices']
-        self.assertEqual(entry['task'], update_prices_task.name)
-        self.assertEqual(entry['schedule'], 300.0)
+        self.assertTrue(settings.CELERY_BEAT_SCHEDULE)
+        for name, entry in settings.CELERY_BEAT_SCHEDULE.items():
+            self.assertEqual(entry['task'], update_prices_task.name, name)
+            (group,) = entry['args']
+            self.assertIn(group, PRICE_GROUPS, name)
 
     def test_management_command(self):
         out = StringIO()

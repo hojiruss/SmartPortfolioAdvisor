@@ -314,7 +314,7 @@ def strong_choices(**overrides):
     return {slot: choice for slot, choice in choices.items() if choice is not None}
 
 
-def to_payload(choices, amount='1000', currency='IRT'):
+def to_payload(choices, amount='10000000', currency='IRT'):
     return {
         'investment_amount': amount,
         'currency': currency,
@@ -332,7 +332,7 @@ class AssessmentApiTests(APITestCase):
     def setUp(self):
         self.client.force_authenticate(self.user)
 
-    def submit(self, choices=None, amount='1000', currency='IRT'):
+    def submit(self, choices=None, amount='10000000', currency='IRT'):
         choices = choices if choices is not None else strong_choices()
         return self.client.post('/api/assessment/submit/', to_payload(choices, amount, currency), format='json')
 
@@ -374,7 +374,7 @@ class AssessmentApiTests(APITestCase):
         self.assertEqual(assessment.risk_ability_level, 'HIGH')
         self.assertEqual(assessment.assessment_confidence, 'HIGH')
         self.assertEqual(assessment.questionnaire_version, 1)
-        self.assertEqual(float(assessment.investment_amount), 1000.0)
+        self.assertEqual(float(assessment.investment_amount), 10000000.0)
         self.assertEqual(assessment.currency, 'IRT')
         self.assertIsNotNone(assessment.completed_at)
         self.assertEqual(assessment.answers.count(), 15)
@@ -432,30 +432,33 @@ class AssessmentApiTests(APITestCase):
         self.assertEqual(self.submit(choices).status_code, 400)
 
     def test_investment_amount_must_be_positive(self):
-        for currency in ('IRT', 'USD'):
-            for amount in ('0', '-5', 'abc'):
-                self.assertEqual(self.submit(amount=amount, currency=currency).status_code, 400, (currency, amount))
+        for amount in ('0', '-5', 'abc'):
+            self.assertEqual(self.submit(amount=amount).status_code, 400, amount)
         self.assertEqual(RiskAssessment.objects.count(), 0)
 
     def test_toman_amount_must_be_a_whole_number(self):
-        self.assertEqual(self.submit(amount='1000.5', currency='IRT').status_code, 400)
-        self.assertEqual(self.submit(amount='5000000', currency='IRT').status_code, 200)
-        self.assertEqual(self.submit(amount='5000000.00', currency='IRT').status_code, 200)
+        self.assertEqual(self.submit(amount='10000000.5', currency='IRT').status_code, 400)
+        self.assertEqual(self.submit(amount='15000000', currency='IRT').status_code, 200)
+        self.assertEqual(self.submit(amount='15000000.00', currency='IRT').status_code, 200)
 
-    def test_dollar_amount_accepts_cents_but_no_more(self):
-        response = self.submit(amount='1250.50', currency='USD')
-        self.assertEqual(response.status_code, 200)
-        assessment = RiskAssessment.objects.get(pk=response.data['assessment_id'])
-        self.assertEqual(assessment.currency, 'USD')
-        self.assertEqual(str(assessment.investment_amount), '1250.50')
-        self.assertEqual(self.submit(amount='10.123', currency='USD').status_code, 400)
+    def test_only_toman_is_accepted_for_now(self):
+        self.assertEqual(self.submit(amount='1250.50', currency='USD').status_code, 400)
+        self.assertEqual(RiskAssessment.objects.count(), 0)
 
-    def test_currency_is_required_and_must_be_known(self):
+    def test_amount_below_minimum_is_rejected(self):
+        self.assertEqual(self.submit(amount='9999999').status_code, 400)
+        self.assertEqual(RiskAssessment.objects.count(), 0)
+
+    def test_amount_equal_to_minimum_is_accepted(self):
+        self.assertEqual(self.submit(amount='10000000').status_code, 200)
+
+    def test_currency_defaults_to_toman_when_missing(self):
         payload = to_payload(strong_choices())
         del payload['currency']
-        self.assertEqual(self.client.post('/api/assessment/submit/', payload, format='json').status_code, 400)
+        self.assertEqual(self.client.post('/api/assessment/submit/', payload, format='json').status_code, 200)
+
+    def test_unknown_currency_is_rejected(self):
         self.assertEqual(self.submit(currency='EUR').status_code, 400)
-        self.assertEqual(RiskAssessment.objects.count(), 0)
 
     def test_huge_amount_is_rejected_instead_of_crashing(self):
         self.assertEqual(self.submit(amount='1' + '0' * 25).status_code, 400)
