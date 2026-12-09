@@ -1,6 +1,7 @@
 from django.db import models
 from django.conf import settings
 from django.db.models import Q
+from django.utils import timezone
 from django.core.exceptions import ValidationError
 
 
@@ -72,13 +73,39 @@ class PortfolioWeight(models.Model):
         ensure_editable(self.portfolio.portfolio_set)
         return super().delete(*args, **kwargs)
 
-class Recommendation(models.Model):
+class Proposal(models.Model):
+    class Status(models.TextChoices):
+        ACTIVE = "ACTIVE"          # معتبر و قابل استفاده
+        EXPIRED = "EXPIRED"        # ۴۸ ساعت گذشته؛ فقط با صدور مجدد قابل ادامه است
+        SUPERSEDED = "SUPERSEDED"  # با ارزیابی جدید جایگزین شده
+
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
-                             related_name="portfolio_recommendations")
-    assessment = models.OneToOneField("assessment.RiskAssessment", on_delete=models.PROTECT,
-                                      related_name="recommendation")
-    portfolio = models.ForeignKey(Portfolio, on_delete=models.PROTECT, related_name="recommendations")
-    created_at = models.DateTimeField(auto_now_add=True)
+                             related_name="proposals")
+    assessment = models.ForeignKey("assessment.RiskAssessment", on_delete=models.PROTECT,
+                                   related_name="proposals")
+    portfolio = models.ForeignKey(Portfolio, on_delete=models.PROTECT, related_name="proposals")
+    previous = models.ForeignKey("self", on_delete=models.PROTECT, null=True, blank=True,
+                                 related_name="reissued_as")
+    amount = models.DecimalField(max_digits=20, decimal_places=2)
+    currency = models.CharField(max_length=10, default="IRT")
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.ACTIVE)
+    issued_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ["-issued_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user"],
+                condition=Q(status="ACTIVE"),
+                name="uniq_active_proposal_per_user",
+            ),
+        ]
+        indexes = [models.Index(fields=["user", "-issued_at"])]
+
+    def __str__(self):
+        return f"proposal {self.pk} ({self.status})"
+
 
 class Holding(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="holdings")
@@ -92,4 +119,3 @@ class Holding(models.Model):
             models.UniqueConstraint(fields=["user", "asset"], name="uniq_holding_per_user_asset"),
             models.CheckConstraint(condition=Q(quantity__gt=0), name="holding_quantity_positive"),
         ]
-

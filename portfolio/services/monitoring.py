@@ -18,10 +18,10 @@ def classify(deviation, threshold):
     return 'RED' if deviation >= threshold else 'GREEN'
 
 
-def monitor(user, recommendation, store=None):
+def monitor(user, proposal, store=None):
     threshold = Decimal(str(settings.REBALANCE_RED_FROM_PERCENT))
-    base = {'portfolio_code': recommendation.portfolio.code, 'threshold_percent': threshold}
-    target = {w.asset_id: w for w in recommendation.portfolio.weights.select_related('asset')}
+    base = {'portfolio_code': proposal.portfolio.code, 'threshold_percent': threshold}
+    target = {w.asset_id: w for w in proposal.portfolio.weights.select_related('asset')}
     holdings = list(Holding.objects.filter(user=user).select_related('asset'))
 
     if not holdings:

@@ -5,35 +5,43 @@ from rest_framework.views import APIView
 from .models import Holding
 from .serializers import HoldingSerializer
 from .services.monitoring import monitor
-from .services.recommendation import RecommendationError,build_allocation,get_or_create_recommendation
+from .services.proposal import ProposalError, get_current_proposal, proposal_payload, reissue_proposal
 
 
-class RecommendationView(APIView):
+class ProposalView(APIView):
     def get(self, request):
         try:
-            recommendation = get_or_create_recommendation(request.user)
-        except RecommendationError as exc:
+            proposal = get_current_proposal(request.user)
+        except ProposalError as exc:
             return Response({'error': exc.message}, status=exc.status)
 
-        assessment = recommendation.assessment
         raw = request.query_params.get('amount')
         try:
-            amount = Decimal(raw) if raw else assessment.investment_amount
+            amount = Decimal(raw) if raw else proposal.amount
         except InvalidOperation:
             amount = None
         if amount is None or not amount.is_finite() or amount <= 0:
             return Response({'error': 'مبلغ نامعتبر است'}, status=400)
 
-        return Response(build_allocation(recommendation, amount, assessment.currency))
+        return Response(proposal_payload(proposal, amount))
+
+
+class ProposalReissueView(APIView):
+    def post(self, request):
+        try:
+            proposal = reissue_proposal(request.user)
+        except ProposalError as exc:
+            return Response({'error': exc.message}, status=exc.status)
+        return Response(proposal_payload(proposal), status=201)
 
 
 class MonitorView(APIView):
     def get(self, request):
         try:
-            recommendation = get_or_create_recommendation(request.user)
-        except RecommendationError as exc:
+            proposal = get_current_proposal(request.user)
+        except ProposalError as exc:
             return Response({'error': exc.message}, status=exc.status)
-        return Response(monitor(request.user, recommendation))
+        return Response(monitor(request.user, proposal))
 
 
 class HoldingListCreateView(generics.ListCreateAPIView):
