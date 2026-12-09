@@ -78,6 +78,7 @@ class Proposal(models.Model):
         ACTIVE = "ACTIVE"          # معتبر و قابل استفاده
         EXPIRED = "EXPIRED"        # ۴۸ ساعت گذشته؛ فقط با صدور مجدد قابل ادامه است
         SUPERSEDED = "SUPERSEDED"  # با ارزیابی جدید جایگزین شده
+        USED = "USED"
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
                              related_name="proposals")
@@ -106,6 +107,57 @@ class Proposal(models.Model):
     def __str__(self):
         return f"proposal {self.pk} ({self.status})"
 
+class Registration(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "DRAFT"          # پیش‌نویس موقت؛ هنوز تأیید نشده
+        CONFIRMED = "CONFIRMED"  # تأیید نهایی شده
+        EXPIRED = "EXPIRED"      # پیشنهاد منقضی شده؛ از جریان فعال خارج است
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                             related_name="registrations")
+    proposal = models.OneToOneField(Proposal, on_delete=models.PROTECT, related_name="registration")
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+
+
+class RegistrationLine(models.Model):
+    registration = models.ForeignKey(Registration, on_delete=models.CASCADE, related_name="lines")
+    asset = models.ForeignKey("core.AcceptedAssets", on_delete=models.PROTECT)
+    amount = models.DecimalField(max_digits=20, decimal_places=0)  # تومان اختصاص‌داده‌شده
+    avg_price = models.DecimalField(max_digits=24, decimal_places=8, null=True, blank=True)
+    quantity = models.DecimalField(max_digits=24, decimal_places=8, null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["registration", "asset"], name="uniq_line_per_asset"),
+            models.CheckConstraint(condition=Q(amount__gt=0), name="registration_line_amount_positive"),
+        ]
+
+
+class ActivePortfolio(models.Model):
+    class Status(models.TextChoices):
+        ACTIVE = "ACTIVE"
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                             related_name="active_portfolios")
+    proposal = models.OneToOneField(Proposal, on_delete=models.PROTECT, related_name="activation")
+    registration = models.OneToOneField(Registration, on_delete=models.PROTECT, related_name="activation")
+    portfolio = models.ForeignKey(Portfolio, on_delete=models.PROTECT, related_name="activations")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
+    activated_at = models.DateTimeField()
+    free_until = models.DateTimeField()
+    holdings_resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user"],
+                condition=Q(status="ACTIVE"),
+                name="uniq_active_portfolio_per_user",
+            ),
+        ]
 
 class Holding(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="holdings")

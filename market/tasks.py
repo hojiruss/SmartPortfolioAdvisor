@@ -2,7 +2,9 @@ from celery import shared_task
 from celery.signals import worker_ready
 from .services import update_all_prices, update_symbols
 from .redis_interface import get_store
+from .history import record_snapshots
 from .symbols import PRICE_GROUPS
+
 
 @shared_task(name='market.update_prices')
 def update_prices_task(group=None):
@@ -21,3 +23,8 @@ def fill_missing_prices_task():
 @worker_ready.connect
 def fill_price_on_startup(sender, **kwargs):
     update_prices_task.delay()
+
+
+@shared_task(name='market.record_fund_snapshots')
+def record_fund_snapshots_task():
+    return record_snapshots(PRICE_GROUPS['funds'])

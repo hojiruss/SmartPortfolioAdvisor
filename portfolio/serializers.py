@@ -26,3 +26,11 @@ class HoldingSerializer(serializers.ModelSerializer):
                 message='این دارایی قبلاً ثبت شده؛ آن را ویرایش کنید',
             )
         ]
+
+class RegistrationLineInputSerializer(serializers.Serializer):
+    symbol = serializers.CharField(max_length=20)
+    amount = serializers.DecimalField(max_digits=20, decimal_places=0, min_value=Decimal('1'))
+
+
+class RegistrationInputSerializer(serializers.Serializer):
+    lines = RegistrationLineInputSerializer(many=True, allow_empty=False)

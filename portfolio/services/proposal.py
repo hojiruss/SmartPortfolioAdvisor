@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from assessment.models import RiskAssessment
 from portfolio.models import PortfolioSet, Proposal
+from .registration import carry_over_draft, expire_active_drafts, expire_draft
 from .selection import pick_portfolio
 
 DISCLAIMER = (
@@ -47,6 +48,7 @@ def _sync_status(proposal, now):
     if proposal.status == Proposal.Status.ACTIVE and now >= proposal.expires_at:
         proposal.status = Proposal.Status.EXPIRED
         proposal.save(update_fields=['status'])
+        expire_draft(proposal)
     return proposal
 
 
@@ -57,6 +59,7 @@ def _issue(user, assessment, amount, now, previous=None):
     if portfolio_set is None:
         raise ProposalError('مجموعه پرتفوی فعالی وجود ندارد', 503)
     portfolio = pick_portfolio(portfolio_set, assessment.risk_score)
+    expire_active_drafts(user)
     Proposal.objects.filter(user=user, status=Proposal.Status.ACTIVE).update(
         status=Proposal.Status.SUPERSEDED)
     return Proposal.objects.create(
@@ -95,9 +98,13 @@ def reissue_proposal(user, now=None):
     now = now or timezone.now()
     _lock_user(user)
     current = _current(user, now)
+    if current.status == Proposal.Status.USED:
+        raise ProposalError('این پیشنهاد قبلاً تأیید و فعال شده است', 409)
     if current.status != Proposal.Status.EXPIRED:
         raise ProposalError('پیشنهاد فعلی هنوز معتبر است', 409)
-    return _issue(user, current.assessment, current.amount, now, previous=current)
+    new = _issue(user, current.assessment, current.amount, now, previous=current)
+    carry_over_draft(current, new)
+    return new
 
 
 def split_amount(amount, weights, places):
